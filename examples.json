@@ -1,0 +1,370 @@
+{
+  "django": "6.0.11",
+  "sqlite": "3.53.1",
+  "mode": "demo",
+  "seed": 0,
+  "count": 100,
+  "results": [
+    {
+      "case": "fanout",
+      "seed": 0,
+      "original_rows": 14,
+      "rows": [
+        {
+          "model": "Line",
+          "order": 3,
+          "priority": false,
+          "shipped": true
+        },
+        {
+          "model": "Line",
+          "order": 3,
+          "priority": false,
+          "shipped": false
+        },
+        {
+          "model": "Payment",
+          "order": 3,
+          "cents": -50
+        }
+      ],
+      "candidate": {
+        "matches": false,
+        "expected": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            3,
+            2,
+            -50
+          ]
+        ],
+        "actual": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            3,
+            2,
+            -100
+          ]
+        ],
+        "sql": [
+          "SELECT \"witness_order\".\"id\" AS \"pk\", COUNT(DISTINCT \"witness_line\".\"id\") AS \"line_count\", COALESCE(SUM(\"witness_payment\".\"cents\"), 0) AS \"amount\" FROM \"witness_order\" LEFT OUTER JOIN \"witness_line\" ON (\"witness_order\".\"id\" = \"witness_line\".\"order_id\") LEFT OUTER JOIN \"witness_payment\" ON (\"witness_order\".\"id\" = \"witness_payment\".\"order_id\") GROUP BY 1 ORDER BY 1 ASC"
+        ]
+      },
+      "fixed": {
+        "matches": true,
+        "expected": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            3,
+            2,
+            -50
+          ]
+        ],
+        "actual": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            3,
+            2,
+            -50
+          ]
+        ],
+        "sql": [
+          "SELECT \"witness_order\".\"id\" AS \"pk\", COUNT(DISTINCT \"witness_line\".\"id\") AS \"line_count\", COALESCE((SELECT SUM(U0.\"cents\") AS \"total\" FROM \"witness_payment\" U0 WHERE U0.\"order_id\" = (\"witness_order\".\"id\") GROUP BY U0.\"order_id\"), 0) AS \"amount\" FROM \"witness_order\" LEFT OUTER JOIN \"witness_line\" ON (\"witness_order\".\"id\" = \"witness_line\".\"order_id\") GROUP BY 1, 3 ORDER BY 1 ASC"
+        ]
+      }
+    },
+    {
+      "case": "distinct",
+      "seed": 0,
+      "original_rows": 14,
+      "rows": [
+        {
+          "model": "Payment",
+          "order": 1,
+          "cents": 100
+        },
+        {
+          "model": "Payment",
+          "order": 1,
+          "cents": 100
+        }
+      ],
+      "candidate": {
+        "matches": false,
+        "expected": [
+          [
+            1,
+            0,
+            200
+          ],
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            3,
+            0,
+            0
+          ]
+        ],
+        "actual": [
+          [
+            1,
+            0,
+            100
+          ],
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            3,
+            0,
+            0
+          ]
+        ],
+        "sql": [
+          "SELECT \"witness_order\".\"id\" AS \"pk\", COUNT(DISTINCT \"witness_line\".\"id\") AS \"line_count\", COALESCE(SUM(DISTINCT \"witness_payment\".\"cents\"), 0) AS \"amount\" FROM \"witness_order\" LEFT OUTER JOIN \"witness_line\" ON (\"witness_order\".\"id\" = \"witness_line\".\"order_id\") LEFT OUTER JOIN \"witness_payment\" ON (\"witness_order\".\"id\" = \"witness_payment\".\"order_id\") GROUP BY 1 ORDER BY 1 ASC"
+        ]
+      },
+      "fixed": {
+        "matches": true,
+        "expected": [
+          [
+            1,
+            0,
+            200
+          ],
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            3,
+            0,
+            0
+          ]
+        ],
+        "actual": [
+          [
+            1,
+            0,
+            200
+          ],
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            3,
+            0,
+            0
+          ]
+        ],
+        "sql": [
+          "SELECT \"witness_order\".\"id\" AS \"pk\", COUNT(DISTINCT \"witness_line\".\"id\") AS \"line_count\", COALESCE((SELECT SUM(U0.\"cents\") AS \"total\" FROM \"witness_payment\" U0 WHERE U0.\"order_id\" = (\"witness_order\".\"id\") GROUP BY U0.\"order_id\"), 0) AS \"amount\" FROM \"witness_order\" LEFT OUTER JOIN \"witness_line\" ON (\"witness_order\".\"id\" = \"witness_line\".\"order_id\") GROUP BY 1, 3 ORDER BY 1 ASC"
+        ]
+      }
+    },
+    {
+      "case": "split",
+      "seed": 1,
+      "original_rows": 9,
+      "rows": [
+        {
+          "model": "Line",
+          "order": 3,
+          "priority": false,
+          "shipped": false
+        },
+        {
+          "model": "Line",
+          "order": 3,
+          "priority": true,
+          "shipped": true
+        }
+      ],
+      "candidate": {
+        "matches": false,
+        "expected": [
+          1,
+          2,
+          3
+        ],
+        "actual": [
+          1,
+          2
+        ],
+        "sql": [
+          "SELECT \"witness_order\".\"id\" AS \"pk\" FROM \"witness_order\" WHERE NOT (EXISTS(SELECT 1 AS \"a\" FROM \"witness_line\" U1 WHERE (U1.\"priority\" AND U1.\"order_id\" = (\"witness_order\".\"id\")) LIMIT 1) AND EXISTS(SELECT 1 AS \"a\" FROM \"witness_line\" U1 WHERE (NOT U1.\"shipped\" AND U1.\"order_id\" = (\"witness_order\".\"id\")) LIMIT 1)) ORDER BY 1 ASC"
+        ]
+      },
+      "fixed": {
+        "matches": true,
+        "expected": [
+          1,
+          2,
+          3
+        ],
+        "actual": [
+          1,
+          2,
+          3
+        ],
+        "sql": [
+          "SELECT \"witness_order\".\"id\" AS \"pk\" FROM \"witness_order\" WHERE NOT EXISTS(SELECT 1 AS \"a\" FROM \"witness_line\" U0 WHERE (U0.\"order_id\" = (\"witness_order\".\"id\") AND U0.\"priority\" AND NOT U0.\"shipped\") LIMIT 1) ORDER BY 1 ASC"
+        ]
+      }
+    },
+    {
+      "case": "global",
+      "seed": 0,
+      "original_rows": 14,
+      "rows": [
+        {
+          "model": "Payment",
+          "order": 1,
+          "cents": 100
+        },
+        {
+          "model": "Payment",
+          "order": 3,
+          "cents": -50
+        },
+        {
+          "model": "Payment",
+          "order": 3,
+          "cents": 100
+        }
+      ],
+      "candidate": {
+        "matches": false,
+        "expected": [
+          [
+            1,
+            [
+              100
+            ]
+          ],
+          [
+            2,
+            []
+          ],
+          [
+            3,
+            [
+              100,
+              -50
+            ]
+          ]
+        ],
+        "actual": [
+          [
+            1,
+            []
+          ],
+          [
+            2,
+            []
+          ],
+          [
+            3,
+            [
+              100,
+              -50
+            ]
+          ]
+        ],
+        "sql": [
+          "SELECT \"witness_order\".\"id\" FROM \"witness_order\" ORDER BY \"witness_order\".\"id\" ASC",
+          "SELECT \"witness_payment\".\"id\", \"witness_payment\".\"order_id\", \"witness_payment\".\"cents\" FROM \"witness_payment\" WHERE (\"witness_payment\".\"id\" IN (SELECT U0.\"id\" AS \"pk\" FROM \"witness_payment\" U0 ORDER BY 1 DESC LIMIT 2) AND \"witness_payment\".\"order_id\" IN (1, 2, 3)) ORDER BY \"witness_payment\".\"id\" DESC"
+        ]
+      },
+      "fixed": {
+        "matches": true,
+        "expected": [
+          [
+            1,
+            [
+              100
+            ]
+          ],
+          [
+            2,
+            []
+          ],
+          [
+            3,
+            [
+              100,
+              -50
+            ]
+          ]
+        ],
+        "actual": [
+          [
+            1,
+            [
+              100
+            ]
+          ],
+          [
+            2,
+            []
+          ],
+          [
+            3,
+            [
+              100,
+              -50
+            ]
+          ]
+        ],
+        "sql": [
+          "SELECT \"witness_order\".\"id\" FROM \"witness_order\" ORDER BY \"witness_order\".\"id\" ASC",
+          "SELECT \"col1\", \"col2\", \"col3\" FROM ( SELECT * FROM ( SELECT \"witness_payment\".\"id\" AS \"col1\", \"witness_payment\".\"order_id\" AS \"col2\", \"witness_payment\".\"cents\" AS \"col3\", ROW_NUMBER() OVER (PARTITION BY \"witness_payment\".\"order_id\" ORDER BY \"witness_payment\".\"id\" DESC) AS \"qual0\" FROM \"witness_payment\" WHERE \"witness_payment\".\"order_id\" IN (1, 2, 3) ORDER BY \"witness_payment\".\"id\" DESC ) \"qualify\" WHERE (\"qual0\" > 0 AND \"qual0\" <= 2) ) \"qualify_mask\" ORDER BY \"col1\" DESC"
+        ]
+      }
+    }
+  ]
+}

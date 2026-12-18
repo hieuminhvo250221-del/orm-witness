@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orm-witness"
+version = "0.1.0"
+description = "Shrink Django ORM query mismatches into reproducible SQLite fixtures"
+requires-python = ">=3.12"
+dependencies = ["Django>=5.2,<6.1"]
+readme = "README.md"
+
+[project.scripts]
+orm-witness = "witness.cli:main"
+
+[tool.setuptools]
+packages = ["witness"]

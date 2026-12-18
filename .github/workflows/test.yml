@@ -1,0 +1,24 @@
+name: Query checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        django: ["5.2", "6.0"]
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install . "Django==${{ matrix.django }}.*"
+      - run: python -m unittest discover -s tests -v
+      - run: orm-witness demo > report.json
+      - run: orm-witness check --count 250
+      - uses: actions/upload-artifact@v4
+        with:
+          name: witnesses-${{ matrix.python }}-${{ matrix.django }}
+          path: report.json
